@@ -56,7 +56,6 @@ let S={p:[],c:[],s:[],a:[]},SM={},me=null,tab='home',draft=null,sel='',rd=today(
 try{const t=localStorage.getItem('mk-th');if(t)document.documentElement.dataset.theme=t}catch(e){}
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
 const ck=r=>{if(r.error)throw r.error;return r};
-
 const dAgo=n=>new Date(Date.now()-n*864e5).toLocaleDateString('sv'),isR=()=>me&&me.role==='rahbar',isS=()=>me&&me.role==='superadmin';
 /* Rahbar: faqat bugungi va hisobotda tanlangan kun davomati. Ustoz: oxirgi 30 kun (RLS faqat o'z sinfini beradi) */
 function attQuery(){const q=sb.from('attendance').select('*');return isR()?q.in('date',[...new Set([today(),rd])]):q.gte('date',dAgo(30))}
@@ -88,7 +87,6 @@ async function init(){
   boot=1;render();
 }
 const go=async(f,m)=>{try{await f();await(m==='a'?loadAtt():load())}catch(x){toast('Xato: '+(x.message||x))}};
-
 const P=id=>S.p.find(x=>x.id===id),C=id=>S.c.find(x=>x.id===id),stu=cid=>S.s.filter(x=>x.class_id===cid);
 const att=(cid,d)=>S.a.find(x=>x.class_id===cid&&x.date===d&&x.lesson===ls);
 const SUB=()=>S.f||[],subName=id=>SUB().find(x=>x.id===id)?.name||'';
@@ -96,7 +94,6 @@ const subSel=s=>{const sv=sj||s.a?.subject_id||'';return SUB().length?`<div clas
 const lsBar=()=>`<div class="g row">${[1,2,3,4,5,6,7,8].map(n=>`<button class="ch s ${n===ls?'on':''}" data-a="les" data-v="${n}">${n}</button>`).join('')}<span class="mu">dars</span></div>`;
 const myCls=()=>S.c.find(c=>c.teacher_id===me.id)?.id;
 function stat(cid,d){const ids=stu(cid).map(s=>s.id),a=att(cid,d),t=ids.length;if(!a)return{t,done:false,p:0,n:0,m:{}};const m=a.marks||{};return{t,done:true,a,m,p:ids.filter(i=>m[i]==='+').length,n:ids.filter(i=>m[i]&&m[i]!=='+').length}}
-
 function render(){
   const A=$('#app'),D=$('#dock');D.hidden=!me;
   if(!boot){A.innerHTML='<div class="g c">Yuklanmoqda…</div>';return}
@@ -151,87 +148,45 @@ function tToday(){
 }
 function history(){
   const id=myCls();if(!id)return `<h1>Tarix</h1><div class="g mu">Sinf biriktirilmagan.</div>`;
-  const ids=stu(id);
-  const l=S.a.filter(a=>a.class_id===id).sort((a,b)=>b.date.localeCompare(a.date)||b.lesson-a.lesson).map(a=>{const ab=ids.filter(x=>a.marks[x.id]&&a.marks[x.id]!=='+');return `<div class="g"><div class="row sp"><b>${a.date} · ${a.lesson}-dars${subName(a.subject_id)?' · '+esc(subName(a.subject_id)):''}</b><span class="mu">${ids.length-ab.length} / ${ids.length} keldi</span></div>${ab.map(x=>`<div class="st"><span>${esc(x.name)}</span><span class="tag">${esc(a.marks[x.id])}</span></div>`).join('')}</div>`}).join('');
-  return `<h1>Tarix</h1>${l||'<div class="g mu">Ma\'lumot yo\'q</div>'}`;
+  const l=S.a.filter(a=>a.class_id===id).sort((a,b)=>b.date.localeCompare(a.date)||b.lesson-a.lesson).map(a=>{const ids=stu(id),ab=ids.filter(x=>a.marks[x.id]&&a.marks[x.id]!=='+');return `<div class="g"><div class="row sp"><b>${a.date} · ${a.lesson}-dars${subName(a.subject_id)?' · '+esc(subName(a.subject_id)):''}</b><span class="mu">${ids.length-ab.length} / ${ids.length} keldi</span></div>${ab.map(x=>`<div class="st"><span>${esc(x.name)}</span><span class="tag">${esc(a.marks[x.id])}</span></div>`).join('')}</div>`}).join('');
+  return `<h1>Tarix</h1><div class="mu" style="margin:-8px 2px 10px">Oxirgi 30 kun</div>${l||'<div class="g mu">Hali davomat olinmagan.</div>'}`;
 }
-function profile(){
-  return `<h1>Profil</h1><div class="g"><b>${esc(me.name)}</b><div class="mu">${esc(me.login)} · ${esc(me.role)}</div>${school?`<div class="mu">${esc(school.name)}</div>`:''}</div><div class="g"><button class="s" data-a="theme" style="width:100%">🌓 Mavzuni almashtirish</button></div><div class="g"><button data-a="out" style="width:100%">Chiqish</button></div>`;
-}
-const q=(t)=>sb.from(t);
-async function act(a,id,val,el){
-  if(a==='tab'){tab=el.dataset.t;draft=null;render();return}
-  if(a==='les'){ls=+val;draft=null;render();return}
-  if(a==='theme'){const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('mk-th',t)}catch(e){}return}
-  if(a==='login'){
-    const r=await sb.auth.signInWithPassword({email:toEmail(v('l')),password:$('#p').value});
-    if(r.error){toast('Login yoki parol xato');return}
-    await init();return;
-  }
-  if(a==='out'){await sb.auth.signOut();me=null;school=null;draft=null;S={p:[],c:[],s:[],a:[]};render();return}
-  if(a==='mk'){
-    const nv=val==='-'?'sababsiz':val;
-    if(draft[id]===nv)delete draft[id];else draft[id]=nv;
-    render();return;
-  }
-  if(a==='save')return go(async()=>{
-    const cid=myCls(),ex=att(cid,today());
-    const row={class_id:cid,date:today(),lesson:ls,marks:draft,subject_id:sj||ex?.subject_id||null,marked_at:new Date().toISOString()};
-    ck(ex?await q('attendance').update(row).eq('id',ex.id):await q('attendance').insert(row));
-    draft=null;sj='';toast('Saqlandi ✅');
-  },'a');
-  if(a==='addc')return go(async()=>{const n=v('cn');if(!n)return;ck(await q('classes').insert({name:n}))});
-  if(a==='rencls')return go(async()=>{const n=prompt('Yangi nom',C(id)?.name);if(!n)return;ck(await q('classes').update({name:n.trim()}).eq('id',id))});
-  if(a==='delcls')return go(async()=>{if(!confirm('Sinf va uning o\'quvchilari o\'chiriladi. Davom etasizmi?'))return;ck(await q('classes').delete().eq('id',id))});
-  if(a==='addf')return go(async()=>{const n=v('fn');if(!n)return;ck(await q('subjects').insert({name:n}))});
-  if(a==='delf')return go(async()=>{ck(await q('subjects').delete().eq('id',id))});
-  if(a==='addt')return go(async()=>{
-    const name=v('an'),login=slug(v('al')),password=$('#ap').value;
-    if(!name||!login||password.length<8){toast('Ism, login va parol (8+) kerak');return}
-    await api({action:'create_teacher',name,login,password,class_id:v('ac')||null});toast('Ustoz qo\'shildi');
-  });
-  if(a==='tpw')return go(async()=>{const p=prompt('Yangi parol (kamida 8 belgi)');if(!p)return;await api({action:'set_password',user_id:id,password:p});toast('Parol o\'zgardi')});
-  if(a==='deltc')return go(async()=>{if(!confirm('Ustoz o\'chirilsinmi?'))return;await api({action:'delete_user',user_id:id})});
-  if(a==='addschool')return go(async()=>{
-    const b={action:'create_school',name:v('sn'),code:slug(v('sk')),rahbar_name:v('rn'),rahbar_login:slug(v('rg')),rahbar_password:$('#rp').value};
-    if(!b.name||!b.code||!b.rahbar_login||b.rahbar_password.length<8){toast('Barcha maydonlarni to\'ldiring');return}
-    await api(b);toast('Maktab yaratildi');
-  });
-  if(a==='addst')return go(async()=>{
-    const names=($('#nm').value||'').split('\n').map(s=>s.trim()).filter(Boolean);
-    if(!sel||!names.length)return;
-    ck(await q('students').insert(names.map(name=>({name,class_id:sel}))));$('#nm').value='';
-  });
-  if(a==='ph')return go(async()=>{const s=S.s.find(x=>x.id===id),p=prompt('Ota-ona telefoni',s?.parent_phone||'');if(p===null)return;ck(await q('students').update({parent_phone:p.trim()}).eq('id',id))});
-  if(a==='delst')return go(async()=>{if(!confirm('O\'quvchi o\'chirilsinmi?'))return;ck(await q('students').delete().eq('id',id))});
-  if(a==='csv'){
-    const rows=[['Sinf','O\'quvchi','Dars','Holat']];
-    S.a.filter(x=>x.date===rd&&(!rc||x.class_id===rc)&&(!rf||x.subject_id===rf)).forEach(x=>stu(x.class_id).forEach(s=>rows.push([C(x.class_id)?.name,s.name,x.lesson,x.marks[s.id]==='+'?'keldi':(x.marks[s.id]||'belgilanmagan')])));
-    const txt='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n');
-    const u=URL.createObjectURL(new Blob([txt],{type:'text/csv'})),l=document.createElement('a');l.href=u;l.download='davomat-'+rd+'.csv';l.click();return;
-  }
-}
-async function chg(el){
-  const a=el.dataset.a;if(!a)return;
-  if(a==='tsub'){sj=el.value;return}
-  if(a==='selc'){sel=el.value;render();return}
-  if(a==='rcls'){rc=el.value;render();return}
-  if(a==='rsub'){rf=el.value;render();return}
-  if(a==='rdate'){rd=el.value||today();rl=1;render();loadAtt();return}
-  if(a==='asg')return go(async()=>{
-    ck(await q('classes').update({teacher_id:null}).eq('teacher_id',el.dataset.id));
-    if(el.value)ck(await q('classes').update({teacher_id:el.dataset.id}).eq('id',el.value));
-  });
-  if(a==='imp')return go(async()=>{
-    const f=el.files[0];if(!f||!sel)return;
-    const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1});
-    const names=rows.map(r=>String(r[0]??'').trim()).filter(Boolean);
-    if(!names.length){toast('Ism topilmadi');return}
-    ck(await q('students').insert(names.map(name=>({name,class_id:sel}))));toast(names.length+' ta o\'quvchi qo\'shildi');
-  });
-}
-document.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)act(b.dataset.a,b.dataset.id,b.dataset.v,b)});
-document.addEventListener('change',e=>{if(e.target.tagName!=='BUTTON')chg(e.target)});
+function profile(){return `<h1>Profil</h1><div class="g"><b>${esc(me.name)}</b><div class="mu">${isS()?'Superadmin':isR()?'Rahbariyat':'O\'qituvchi'} · ${esc(me.login)}${school?' · '+esc(school.name):''}</div></div><div class="g row"><button class="s" data-a="theme" data-v="light">☀️ Yorug'</button><button class="s" data-a="theme" data-v="dark">🌙 Qorong'i</button><button class="s" data-a="theme" data-v="">Avto</button></div><button class="s" data-a="pwd" style="width:100%;margin-bottom:10px">🔑 Parolni almashtirish</button><button data-a="logout" style="width:100%;background:var(--no)">Chiqish</button>`}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-a]');if(!b||['SELECT','INPUT'].includes(b.tagName))return;const a=b.dataset.a,id=b.dataset.id;
+  if(a==='tab'){tab=b.dataset.t;draft=null;render()}
+  else if(a==='mk'){const x=b.dataset.v;draft[id]=x==='-'?(draft[id]&&draft[id]!=='+'?draft[id]:'sababsiz'):x;render()}
+  else if(a==='theme'){const t=b.dataset.v;t?document.documentElement.dataset.theme=t:delete document.documentElement.dataset.theme;try{t?localStorage.setItem('mk-th',t):localStorage.removeItem('mk-th')}catch(e){}}
+  else if(a==='logout'){await sb.auth.signOut();sb.removeAllChannels();me=null;school=null;SS=[];draft=null;S={p:[],c:[],s:[],a:[]};SM={};render()}
+  else if(a==='login'){try{ck(await sb.auth.signInWithPassword({email:toEmail(v('l')),password:v('p')}));await init()}catch(x){toast(/invalid/i.test(x.message||'')?'Login yoki parol xato':'Xato: '+(x.message||x))}}
+  else if(a==='pwd'){const p=(prompt('Yangi parol (kamida 8 belgi):')||'').trim();if(p&&p.length<8)return toast('Parol kamida 8 belgi');if(p)go(async()=>{ck(await sb.auth.updateUser({password:p}));toast('Parol almashtirildi')})}
+  else if(a==='addc'){const n=v('cn');if(!n)return toast('Sinf nomini kiriting');go(async()=>{ck(await sb.from('classes').insert({name:n}));toast('Sinf qo\'shildi')})}
+  else if(a==='rencls'){const n=(prompt('Yangi nom:',C(id).name)||'').trim();if(n&&n!==C(id).name)go(async()=>ck(await sb.from('classes').update({name:n}).eq('id',id)))}
+  else if(a==='delcls'){if(confirm('Sinf va uning o\'quvchilari o\'chirilsinmi?'))go(async()=>ck(await sb.from('classes').delete().eq('id',id)))}
+  else if(a==='les'){ls=+b.dataset.v;sj='';draft=null;render()}
+  else if(a==='ph'){const s0=S.s.find(x=>x.id===id),p=prompt('Ota-ona telefoni (+998...):',s0?.parent_phone||'');if(p!==null)go(async()=>ck(await sb.from('students').update({parent_phone:p.trim()||null}).eq('id',id)))}
+  else if(a==='csv'){const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"',rows=[['Sana','Dars','Fan','Sinf','Oquvchi','Holat']];
+    S.c.filter(c=>!rc||c.id===rc).forEach(c=>{const s=stat(c.id,rd);if(rf&&(!s.done||s.a.subject_id!==rf))return;stu(c.id).forEach(x=>rows.push([rd,ls,s.done?subName(s.a.subject_id):'',c.name,x.name,!s.done||!s.m[x.id]?'belgilanmagan':s.m[x.id]==='+'?'keldi':s.m[x.id]]))});
+    const u=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'})),l=document.createElement('a');l.href=u;l.download='davomat-'+rd+'-'+ls+'-dars.csv';l.click();URL.revokeObjectURL(u)}
+  else if(a==='addf'){const n=v('fn');if(!n)return toast('Fan nomini kiriting');go(async()=>{ck(await sb.from('subjects').insert({name:n}));toast('Fan qo\'shildi')})}
+  else if(a==='delf'){if(confirm('Fan o\'chirilsinmi?'))go(async()=>ck(await sb.from('subjects').delete().eq('id',id)))}
+  else if(a==='delst'){go(async()=>ck(await sb.from('students').delete().eq('id',id)))}
+  else if(a==='addst'){const names=($('#nm').value||'').split('\n').map(x=>x.trim()).filter(Boolean);if(!sel||!names.length)return toast('Sinf va ismlarni kiriting');
+    go(async()=>{ck(await sb.from('students').insert(names.map(name=>({class_id:sel,name}))));toast(names.length+' ta qo\'shildi')})}
+  else if(a==='addt'){const n=v('an'),l=slug(v('al')),p=v('ap'),c=$('#ac').value;if(!n||!l||!p)return toast('Ism, login va parolni kiriting');
+    go(async()=>{await api({action:'create_user',name:n,login:l,password:p,class_id:c||undefined});toast('Ustoz qo\'shildi')})}
+  else if(a==='tpw'){const p=(prompt('Yangi parol (kamida 8 belgi):')||'').trim();if(p)go(async()=>{await api({action:'set_password',user_id:id,password:p});toast('Parol almashtirildi')})}
+  else if(a==='addschool'){const o={action:'create_school',school_name:v('sn'),code:v('sk'),rahbar_name:v('rn'),login:v('rg'),password:v('rp')};if(Object.values(o).some(x=>!x))return toast('Hamma maydonni to\'ldiring');
+    go(async()=>{const r=await api(o);toast('Maktab yaratildi. Rahbar logini: '+r.login)})}
+  else if(a==='deltc'){if(confirm('Ustoz o\'chirilsinmi?'))go(async()=>{ck(await sb.rpc('delete_teacher',{tid:id}));toast('Ustoz o\'chirildi')})}
+  else if(a==='save'){const cid=myCls(),ids=stu(cid);if(!ids.length)return toast('Sinfda o\'quvchi yo\'q');const sid=sj||att(cid,today())?.subject_id||'';if(SUB().length&&!sid)return toast('Fanni tanlang');if(ids.some(s=>!draft[s.id]))return toast('Hamma o\'quvchini belgilang');
+    const marks={};ids.forEach(s=>marks[s.id]=draft[s.id]);
+    go(async()=>{ck(await sb.from('attendance').upsert({class_id:cid,date:today(),lesson:ls,subject_id:sid||null,marks,marked_by:me.id,marked_at:new Date().toISOString()},{onConflict:'class_id,date,lesson'}));toast('Saqlandi, rahbariyatga yuborildi ✓')},'a')}
+});
+document.addEventListener('change',async e=>{const a=e.target.dataset.a,x=e.target.value;
+  if(a==='selc'){sel=x;render()}else if(a==='rdate'){rd=x||today();rl=1;render();loadAtt()}else if(a==='rcls'){rc=x;render()}else if(a==='rsub'){rf=x;render()}else if(a==='tsub'){sj=x;render()}
+  else if(a==='imp'){const f=e.target.files[0];if(!f)return;try{const wb=XLSX.read(await f.arrayBuffer()),n=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1}).map(r=>String(r[0]??'').trim()).filter(Boolean);$('#nm').value=n.join('\n');toast(n.length+' ta ism o\'qildi, "Qo\'shish"ni bosing')}catch(x){toast('Faylni o\'qib bo\'lmadi')}e.target.value=''}
+  else if(a==='asg')go(async()=>ck(await sb.rpc('assign_class',{tid:e.target.dataset.id,cid:x||null})))});
 init();
 </script>
 </body>
